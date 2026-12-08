@@ -1,0 +1,64 @@
+name: Wake CJ
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  wake:
+    if: "${{ (github.event_name == 'issues' && github.event.label.name == 'owner:cj') || (github.event_name == 'issue_comment' && github.event.issue.pull_request == null && contains(github.event.comment.body, 'Next owner: owner:cj') && !contains(github.event.comment.body, '—CJ')) || (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && github.event.comment.user.login == 'chatgpt-codex-connector[bot]') || (github.event_name == 'pull_request_review' && github.event.review.user.login == 'chatgpt-codex-connector[bot]') }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wake CJ
+        env:
+          CJ_WAKE_SECRET: ${{ secrets.CJ_WAKE_SECRET }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          EVENT_NAME: ${{ github.event_name }}
+          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request_review' }}
+          LABEL: ${{ github.event.label.name }}
+          COMMENT_URL: ${{ github.event.comment.html_url || github.event.review.html_url }}
+          COMMENTER: ${{ github.event.comment.user.login || github.event.review.user.login }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CJ_WAKE_SECRET:-}" ]; then
+            echo "CJ_WAKE_SECRET isn't set" >&2
+            exit 1
+          fi
+
+          jq -n \
+            --arg repo "${REPO}" \
+            --argjson issue_number "${ISSUE_NUMBER}" \
+            --arg event_name "${EVENT_NAME}" \
+            --argjson is_pull_request "${IS_PULL_REQUEST:-false}" \
+            --arg label "${LABEL:-}" \
+            --arg comment_url "${COMMENT_URL:-}" \
+            --arg actor "${ACTOR}" \
+            --arg commenter "${COMMENTER:-}" \
+            --arg sent_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{
+              repo: $repo,
+              issue_number: $issue_number,
+              event: (if $event_name == "issues" then "labeled"
+                      elif $commenter == "chatgpt-codex-connector[bot]" then "codex"
+                      else "comment" end),
+              is_pull_request: $is_pull_request,
+              label: (if $label == "" then null else $label end),
+              comment_url: (if $comment_url == "" then null else $comment_url end),
+              actor: $actor,
+              sent_at: $sent_at
+            }' \
+          | curl --fail --silent --show-error \
+              -X POST \
+              -H "Authorization: Bearer ${CJ_WAKE_SECRET}" \
+              -H "Content-Type: application/json" \
+              --data-binary @- \
+              "https://api2.cursor.sh/automations/webhook/9e18b787-e558-5167-a556-2cd9ec9049c6"
