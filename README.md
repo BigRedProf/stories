@@ -14,7 +14,7 @@ Then, from the repository root:
 
 ```powershell
 task --list      # see available tasks
-task verify      # build + unit tests — everything required before merging
+task verify      # build + unit tests (.NET and PowerShell module) — everything required before merging
 task build       # fast inner loop
 task doctor      # toolchain/version diagnostics
 ```
