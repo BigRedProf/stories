@@ -4,15 +4,31 @@ on:
   issues:
     types: [labeled]
   issue_comment:
-    types: [created]
+    types: [created, edited]
   pull_request_review:
     types: [submitted]
+  # CI in this repo is the ".NET" workflow. Listing only that name means a
+  # Wake CJ run cannot wake itself. workflow_run is read from the default branch.
+  workflow_run:
+    workflows: [".NET"]
+    types: [completed]
 
 permissions: {}
 
 jobs:
   wake:
-    if: "${{ (github.event_name == 'issues' && github.event.label.name == 'owner:cj') || (github.event_name == 'issue_comment' && github.event.issue.pull_request == null && contains(github.event.comment.body, 'Next owner: owner:cj') && !contains(github.event.comment.body, '—CJ')) || (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && github.event.comment.user.login == 'chatgpt-codex-connector[bot]') || (github.event_name == 'pull_request_review' && github.event.review.user.login == 'chatgpt-codex-connector[bot]') }}"
+    # An edited Codex comment wakes only when code_review.status first becomes
+    # completed. In the compact codex-review-state:v1 marker that status is the
+    # last field of code_review, immediately before security_review, so a
+    # security-review completion does not match. CI wakes only for a
+    # pull_request run of .NET that succeeded or failed and names a PR.
+    if: |
+      (github.event_name == 'issues' && github.event.label.name == 'owner:cj') ||
+      (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request == null && contains(github.event.comment.body, 'Next owner: owner:cj') && !contains(github.event.comment.body, '—CJ')) ||
+      (github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.issue.pull_request != null && github.event.comment.user.login == 'chatgpt-codex-connector[bot]') ||
+      (github.event_name == 'issue_comment' && github.event.action == 'edited' && github.event.issue.pull_request != null && github.event.comment.user.login == 'chatgpt-codex-connector[bot]' && contains(github.event.comment.body, '"status":"completed"},"security_review"') && !contains(github.event.changes.body.from, '"status":"completed"},"security_review"')) ||
+      (github.event_name == 'pull_request_review' && github.event.review.user.login == 'chatgpt-codex-connector[bot]') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.name == '.NET' && github.event.workflow_run.event == 'pull_request' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') && github.event.workflow_run.pull_requests[0].number > 0)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -20,9 +36,9 @@ jobs:
         env:
           CJ_WAKE_SECRET: ${{ secrets.CJ_WAKE_SECRET }}
           REPO: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
           EVENT_NAME: ${{ github.event_name }}
-          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request_review' }}
+          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request_review' || github.event_name == 'workflow_run' }}
           LABEL: ${{ github.event.label.name }}
           COMMENT_URL: ${{ github.event.comment.html_url || github.event.review.html_url }}
           COMMENTER: ${{ github.event.comment.user.login || github.event.review.user.login }}
@@ -48,6 +64,7 @@ jobs:
               repo: $repo,
               issue_number: $issue_number,
               event: (if $event_name == "issues" then "labeled"
+                      elif $event_name == "workflow_run" then "ci"
                       elif $commenter == "chatgpt-codex-connector[bot]" then "codex"
                       else "comment" end),
               is_pull_request: $is_pull_request,
