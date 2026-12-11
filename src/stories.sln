@@ -17,7 +17,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BigRedProf.Stories.StoriesC
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BigRedProf.Stories.Logging.Data", "Logging.Data\BigRedProf.Stories.Logging.Data.csproj", "{B8BA6605-498C-4983-9AA9-19B2C5BCA471}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BigRedProf.Stories.StoriesCli.Test", "StoriesCli.Test\BigRedProf.Stories.StoriesCli.Test.csproj", "{154B2F3B-D06C-4B95-B8E7-4C719FF3A033}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BigRedProf.Stories.StoriesCli.Test", "..\tests\StoriesCli.Test\BigRedProf.Stories.StoriesCli.Test.csproj", "{154B2F3B-D06C-4B95-B8E7-4C719FF3A033}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BigRedProf.Stories.PowerShell", "PowerShell\BigRedProf.Stories.PowerShell.csproj", "{D05157BB-B8D5-45E5-AD86-415204FCB6D9}"
 EndProject
