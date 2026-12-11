@@ -85,6 +85,7 @@ tasks:
       - task: build
       - task: test
       - task: test:powershell
+      - task: test:wake
 
   # The PowerShell module is TWO test surfaces away from `dotnet test`: its
   # behaviour lives in a module manifest and a cmdlet surface, neither of which
@@ -95,6 +96,13 @@ tasks:
     deps: [module]
     cmds:
       - pwsh -NoProfile -ExecutionPolicy Bypass -File tests/PowerShell.Test/module.tests.ps1
+
+  # The wake workflow's routing lives in a shell step that dotnet test cannot
+  # see. These cases stub curl, so they post nothing and need no secret.
+  test:wake:
+    desc: Run the CJ wake routing tests (no secrets, no network)
+    cmds:
+      - bash tests/cj-wake/cj-wake.tests.sh
 
   module:
     desc: Stage the BigRedProf.Stories PowerShell module into artifacts/module
