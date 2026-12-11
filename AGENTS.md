@@ -32,6 +32,7 @@ process for humans and agents alike.
 task build      # fast inner loop (restore once, then build)
 task test       # .NET unit tests, no rebuild
 task test:powershell  # the PowerShell module's own tests
+task test:wake  # CJ wake routing decisions, no secrets and no network
 task verify     # everything required before merging — the success criterion
 task clean
 task doctor     # toolchain/version diagnostics
@@ -40,7 +41,8 @@ task doctor     # toolchain/version diagnostics
 List everything with `task --list`.
 
 `verify` is the canonical success criterion. It is fast by design (build, the
-.NET unit tests, and the PowerShell module's tests). Slow, on-demand work is separate and intentionally excluded from
+.NET unit tests, the PowerShell module's tests, and the CJ wake routing tests).
+Slow, on-demand work is separate and intentionally excluded from
 the inner loop:
 
 ```powershell
@@ -54,12 +56,14 @@ Stories specifics:
 
 - The build **target** is `src/stories.sln`. Note the solution lives under
   `src/`, not at the repository root.
-- **There are two test suites, and `verify` runs both.** `task test` is
-  `dotnet test` over `src/StoriesCli.Test`. `task test:powershell` runs
-  `tests/PowerShell.Test`, because the module's behaviour lives in a manifest and
-  a cmdlet surface that `dotnet test` cannot see at all. New PowerShell tests go
-  under `tests/`; the .NET test project is still under `src/`, a known deviation
-  from `REPO_CONVENTIONS.md` tracked by #4.
+- **`verify` runs the test suites.** `task test` is `dotnet test` over
+  `src/StoriesCli.Test`. `task test:powershell` runs `tests/PowerShell.Test`,
+  because the module's behaviour lives in a manifest and a cmdlet surface that
+  `dotnet test` cannot see at all. `task test:wake` runs `tests/cj-wake`, the
+  routing decisions in `.github/workflows/cj-wake.yml`, with curl stubbed so
+  there is no network and no secret. New PowerShell tests go under `tests/`;
+  the .NET test project is still under `src/`, a known deviation from
+  `REPO_CONVENTIONS.md` tracked by #4.
 - **Two things ship from here, on independent version lines.** The four
   `BigRedProf.Stories.*` NuGet packages release on a `v*` tag to nuget.org; the
   `BigRedProf.Stories` PowerShell module releases on a `psmodule-v*` tag to the
