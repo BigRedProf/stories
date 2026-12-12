@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\StoriesCli\BigRedProf.Stories.StoriesCli.csproj" />
+    <ProjectReference Include="..\..\src\StoriesCli\BigRedProf.Stories.StoriesCli.csproj" />
   </ItemGroup>
 
   <ItemGroup>

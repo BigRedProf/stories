@@ -1,4 +1,4 @@
-﻿using BigRedProf.Data.Core;
+using BigRedProf.Data.Core;
 using BigRedProf.Data.Tape;
 using BigRedProf.Data.Tape.Libraries;
 using BigRedProf.Stories.Data;
