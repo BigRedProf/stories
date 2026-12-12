@@ -8,11 +8,12 @@ The GitHub **issue** holds ownership and durable work state. The PR holds code a
 | --- | --- | --- |
 | `owner:cj` | Scope, coordinate review, decide readiness | `cj-wake.yml` sends an issue label or signed handoff webhook; CJ rereads the issue and deduplicates wakes |
 | `owner:cousin-claude` plus `ready` | Implement or fix | The one MIKE dispatcher polls eligible issues every five minutes, once Stories is enabled |
+| `owner:devon` | Implement, like Cousin Claude | `devon-wake.yml` wakes Devon; Devon does not use `ready` and hands back with `owner:cj` |
 | `owner:russell` | Decide public contracts, compatibility, release, or merge | Assign the issue to BigRedProf for GitHub notification |
 
 `cj-wake.yml` also wakes CJ when Codex edits a pull-request summary and the parsed `code_review.status` changes to `completed` (sent as `codex`), and when the `.NET` CI workflow finishes `success` or `failure` on a pull request (sent as `ci`).
 
-Keep exactly one `owner:*` label on an open work issue. Use `ready` only while Claude owns runnable work. A label is a wake hint; reread the issue before acting. Devon is not yet a Stories worker route.
+Keep exactly one `owner:*` label on an open work issue. Use `ready` only while Claude owns runnable work. A label is a wake hint; reread the issue before acting.
 
 ## Handoff
 

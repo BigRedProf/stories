@@ -1,0 +1,107 @@
+name: Wake Devon
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  wake:
+    if: >-
+      ${{
+        (github.event_name == 'issues' && github.event.label.name == 'owner:devon')
+        || (github.event_name == 'issue_comment'
+            && github.event.action == 'created'
+            && github.event.issue.pull_request == null
+            && contains(github.event.comment.body, 'Next owner: owner:devon')
+            && !contains(github.event.comment.body, '—Devon'))
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wake Devon
+        env:
+          DEVON_WAKE_SECRET: ${{ secrets.DEVON_WAKE_SECRET }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_NAME: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          LABEL_EVENT_ID: ${{ github.event.id }}
+          ISSUE_UPDATED_AT: ${{ github.event.issue.updated_at }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${DEVON_WAKE_SECRET:-}" ]; then
+            echo "DEVON_WAKE_SECRET is not set; not waking."
+            exit 0
+          fi
+
+          if [ "${EVENT_NAME}" = "issues" ]; then
+            event="labeled"
+            handoff_url="${ISSUE_URL}"
+            if [ -n "${LABEL_EVENT_ID:-}" ]; then
+              handoff_id="${LABEL_EVENT_ID}"
+            else
+              # Label payloads have no event id; use the label name plus updated_at.
+              handoff_id="${LABEL} ${ISSUE_UPDATED_AT}"
+            fi
+          elif [ "${EVENT_NAME}" = "issue_comment" ]; then
+            event="comment"
+            handoff_url="${COMMENT_URL}"
+            handoff_id="${COMMENT_ID}"
+          else
+            echo "Event ${EVENT_NAME} is not a Devon wake; not waking."
+            exit 0
+          fi
+
+          umask 077
+          body_file="$(mktemp)"
+          header_file="$(mktemp)"
+          trap 'rm -f "$body_file" "$header_file"' EXIT
+
+          jq -n \
+            --arg repo "${REPO}" \
+            --argjson issue "${ISSUE_NUMBER}" \
+            --arg event "${event}" \
+            --arg handoff_id "${handoff_id}" \
+            --arg handoff_url "${handoff_url}" \
+            --arg actor "${ACTOR}" \
+            --arg label "${LABEL:-}" \
+            '{
+              repo: $repo,
+              issue: $issue,
+              event: $event,
+              handoff_id: $handoff_id,
+              handoff_url: $handoff_url,
+              actor: $actor,
+              label: (if $label == "" then null else $label end)
+            }' > "$body_file"
+
+          # HMAC-SHA256 of the exact body bytes. openssl dgst can take an HMAC
+          # key only as an argument, which would put DEVON_WAKE_SECRET on the
+          # command line, so Python's hmac (OpenSSL) reads it from the
+          # environment. The signature is written to the header file.
+          python3 - "$body_file" > "$header_file" <<'PY'
+          import hashlib
+          import hmac
+          import os
+          import sys
+          key = os.environb[b"DEVON_WAKE_SECRET"]
+          body = open(sys.argv[1], "rb").read()
+          digest = hmac.new(key, body, hashlib.sha256).hexdigest()
+          sys.stdout.write("X-Hub-Signature-256: sha256=%s\n" % digest)
+          PY
+
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "@${header_file}" \
+            -H "Content-Type: application/json" \
+            --data-binary @"${body_file}" \
+            "https://api2.cursor.sh/automations/webhook/eaca5e5e-96d1-575b-921e-17aa2a418d65"
