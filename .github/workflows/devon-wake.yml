@@ -28,12 +28,15 @@ jobs:
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null }}
           LABEL: ${{ github.event.label.name }}
           LABEL_EVENT_ID: ${{ github.event.id }}
           ISSUE_UPDATED_AT: ${{ github.event.issue.updated_at }}
           ISSUE_URL: ${{ github.event.issue.html_url }}
           COMMENT_ID: ${{ github.event.comment.id }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
           ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
@@ -44,6 +47,10 @@ jobs:
           fi
 
           if [ "${EVENT_NAME}" = "issues" ]; then
+            if [ "${LABEL:-}" != "owner:devon" ]; then
+              echo "Label is not owner:devon; not waking."
+              exit 0
+            fi
             event="labeled"
             handoff_url="${ISSUE_URL}"
             if [ -n "${LABEL_EVENT_ID:-}" ]; then
@@ -53,6 +60,27 @@ jobs:
               handoff_id="${LABEL} ${ISSUE_UPDATED_AT}"
             fi
           elif [ "${EVENT_NAME}" = "issue_comment" ]; then
+            if [ "${EVENT_ACTION:-}" != "created" ]; then
+              echo "Comment was not created; not waking."
+              exit 0
+            fi
+            if [ "${IS_PULL_REQUEST:-}" = "true" ]; then
+              echo "Comment is on a pull request; not waking."
+              exit 0
+            fi
+            case "${COMMENT_BODY:-}" in
+              *'—Devon'*)
+                echo "Comment is signed by Devon; not waking."
+                exit 0
+                ;;
+            esac
+            case "${COMMENT_BODY:-}" in
+              *'Next owner: owner:devon'*) ;;
+              *)
+                echo "Comment does not hand off to owner:devon; not waking."
+                exit 0
+                ;;
+            esac
             event="comment"
             handoff_url="${COMMENT_URL}"
             handoff_id="${COMMENT_ID}"
@@ -62,9 +90,9 @@ jobs:
           fi
 
           umask 077
-          body_file="$(mktemp)"
           header_file="$(mktemp)"
-          trap 'rm -f "$body_file" "$header_file"' EXIT
+          trap 'rm -f "$header_file"' EXIT
+          printf 'Authorization: Bearer %s\n' "$DEVON_WAKE_SECRET" > "$header_file"
 
           jq -n \
             --arg repo "${REPO}" \
@@ -82,26 +110,10 @@ jobs:
               handoff_url: $handoff_url,
               actor: $actor,
               label: (if $label == "" then null else $label end)
-            }' > "$body_file"
-
-          # HMAC-SHA256 of the exact body bytes. openssl dgst can take an HMAC
-          # key only as an argument, which would put DEVON_WAKE_SECRET on the
-          # command line, so Python's hmac (OpenSSL) reads it from the
-          # environment. The signature is written to the header file.
-          python3 - "$body_file" > "$header_file" <<'PY'
-          import hashlib
-          import hmac
-          import os
-          import sys
-          key = os.environb[b"DEVON_WAKE_SECRET"]
-          body = open(sys.argv[1], "rb").read()
-          digest = hmac.new(key, body, hashlib.sha256).hexdigest()
-          sys.stdout.write("X-Hub-Signature-256: sha256=%s\n" % digest)
-          PY
-
-          curl --fail --silent --show-error \
-            -X POST \
-            -H "@${header_file}" \
-            -H "Content-Type: application/json" \
-            --data-binary @"${body_file}" \
-            "https://api2.cursor.sh/automations/webhook/eaca5e5e-96d1-575b-921e-17aa2a418d65"
+            }' \
+          | curl --fail --silent --show-error \
+              -X POST \
+              -H "@${header_file}" \
+              -H "Content-Type: application/json" \
+              --data-binary @- \
+              "https://api2.cursor.sh/automations/webhook/eaca5e5e-96d1-575b-921e-17aa2a418d65"

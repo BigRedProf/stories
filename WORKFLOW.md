@@ -28,7 +28,7 @@ Swap owner labels and leave one short signed **issue** comment linking the PR an
 
 Stories are append-only; events are immutable and deterministic. Public models, event shapes, serialization, and published API/package contracts are long-lived. For a proposed change to any of them, CJ identifies compatibility and downstream effects and routes the decision to Russell **before implementation or merge**. Follow `AGENTS.md` and `CODING_GUIDELINES.md`.
 
-`task verify` is the merge gate: it builds `src/stories.sln`, runs the .NET tests, runs `tests/PowerShell.Test` for the binary PowerShell module, and runs `tests/cj-wake` for the CJ wake routing decisions. CI checks Debug and Release. Do not treat `dotnet test` alone as complete verification. For behavior changes, add deterministic tests as required by `AGENTS.md`.
+`task verify` is the merge gate: it builds `src/stories.sln`, runs the .NET tests, runs `tests/PowerShell.Test` for the binary PowerShell module, and runs `tests/cj-wake` and `tests/devon-wake` for the wake routing decisions. CI checks Debug and Release. Do not treat `dotnet test` alone as complete verification. For behavior changes, add deterministic tests as required by `AGENTS.md`.
 
 No agent pushes `main`, creates or pushes `v*` or `psmodule-v*` tags, runs `task release`, publishes packages or the PowerShell module, or runs `task publish` for the API image. NuGet packages and the PowerShell module have separate tag-triggered release paths; a normal PR merge builds and tests without publishing. Russell controls tags, releases, and image publication. Do not change release workflows or credentials as incidental work.
 
