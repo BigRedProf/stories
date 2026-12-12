@@ -97,12 +97,13 @@ tasks:
     cmds:
       - pwsh -NoProfile -ExecutionPolicy Bypass -File tests/PowerShell.Test/module.tests.ps1
 
-  # The wake workflow's routing lives in a shell step that dotnet test cannot
+  # The wake workflows' routing lives in shell steps that dotnet test cannot
   # see. These cases stub curl, so they post nothing and need no secret.
   test:wake:
-    desc: Run the CJ wake routing tests (no secrets, no network)
+    desc: Run the wake routing tests (no secrets, no network)
     cmds:
       - bash tests/cj-wake/cj-wake.tests.sh
+      - bash tests/devon-wake/devon-wake.tests.sh
 
   module:
     desc: Stage the BigRedProf.Stories PowerShell module into artifacts/module

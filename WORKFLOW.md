@@ -8,11 +8,12 @@ The GitHub **issue** holds ownership and durable work state. The PR holds code a
 | --- | --- | --- |
 | `owner:cj` | Scope, coordinate review, decide readiness | `cj-wake.yml` sends an issue label or signed handoff webhook; CJ rereads the issue and deduplicates wakes |
 | `owner:cousin-claude` plus `ready` | Implement or fix | The one MIKE dispatcher polls eligible issues every five minutes, once Stories is enabled |
+| `owner:devon` | Implement, like Cousin Claude | `devon-wake.yml` wakes Devon; Devon does not use `ready` and hands back with `owner:cj` |
 | `owner:russell` | Decide public contracts, compatibility, release, or merge | Assign the issue to BigRedProf for GitHub notification |
 
 `cj-wake.yml` also wakes CJ when Codex edits a pull-request summary and the parsed `code_review.status` changes to `completed` (sent as `codex`), and when the `.NET` CI workflow finishes `success` or `failure` on a pull request (sent as `ci`).
 
-Keep exactly one `owner:*` label on an open work issue. Use `ready` only while Claude owns runnable work. A label is a wake hint; reread the issue before acting. Devon is not yet a Stories worker route.
+Keep exactly one `owner:*` label on an open work issue. Use `ready` only while Claude owns runnable work. A label is a wake hint; reread the issue before acting.
 
 ## Handoff
 
@@ -27,7 +28,7 @@ Swap owner labels and leave one short signed **issue** comment linking the PR an
 
 Stories are append-only; events are immutable and deterministic. Public models, event shapes, serialization, and published API/package contracts are long-lived. For a proposed change to any of them, CJ identifies compatibility and downstream effects and routes the decision to Russell **before implementation or merge**. Follow `AGENTS.md` and `CODING_GUIDELINES.md`.
 
-`task verify` is the merge gate: it builds `src/stories.sln`, runs the .NET tests, runs `tests/PowerShell.Test` for the binary PowerShell module, and runs `tests/cj-wake` for the CJ wake routing decisions. CI checks Debug and Release. Do not treat `dotnet test` alone as complete verification. For behavior changes, add deterministic tests as required by `AGENTS.md`.
+`task verify` is the merge gate: it builds `src/stories.sln`, runs the .NET tests, runs `tests/PowerShell.Test` for the binary PowerShell module, and runs `tests/cj-wake` and `tests/devon-wake` for the wake routing decisions. CI checks Debug and Release. Do not treat `dotnet test` alone as complete verification. For behavior changes, add deterministic tests as required by `AGENTS.md`.
 
 No agent pushes `main`, creates or pushes `v*` or `psmodule-v*` tags, runs `task release`, publishes packages or the PowerShell module, or runs `task publish` for the API image. NuGet packages and the PowerShell module have separate tag-triggered release paths; a normal PR merge builds and tests without publishing. Russell controls tags, releases, and image publication. Do not change release workflows or credentials as incidental work.
 
