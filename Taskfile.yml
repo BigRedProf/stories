@@ -111,6 +111,7 @@ tasks:
   # touching the pack rat compiler target or the Data csprojs.
   test:packrat:
     desc: Verify a single clean-tree build compiles the generated pack rats (mutates obj/bin)
+    deps: [restore]
     cmds:
       - bash tests/pack-rat-clean-build/pack-rat-clean-build.tests.sh
 
