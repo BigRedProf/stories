@@ -1,0 +1,119 @@
+name: Wake Devon
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  wake:
+    if: >-
+      ${{
+        (github.event_name == 'issues' && github.event.label.name == 'owner:devon')
+        || (github.event_name == 'issue_comment'
+            && github.event.action == 'created'
+            && github.event.issue.pull_request == null
+            && contains(github.event.comment.body, 'Next owner: owner:devon')
+            && !contains(github.event.comment.body, '—Devon'))
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wake Devon
+        env:
+          DEVON_WAKE_SECRET: ${{ secrets.DEVON_WAKE_SECRET }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null }}
+          LABEL: ${{ github.event.label.name }}
+          LABEL_EVENT_ID: ${{ github.event.id }}
+          ISSUE_UPDATED_AT: ${{ github.event.issue.updated_at }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${DEVON_WAKE_SECRET:-}" ]; then
+            echo "DEVON_WAKE_SECRET is not set; not waking."
+            exit 0
+          fi
+
+          if [ "${EVENT_NAME}" = "issues" ]; then
+            if [ "${LABEL:-}" != "owner:devon" ]; then
+              echo "Label is not owner:devon; not waking."
+              exit 0
+            fi
+            event="labeled"
+            handoff_url="${ISSUE_URL}"
+            if [ -n "${LABEL_EVENT_ID:-}" ]; then
+              handoff_id="${LABEL_EVENT_ID}"
+            else
+              # Label payloads have no event id; use the label name plus updated_at.
+              handoff_id="${LABEL} ${ISSUE_UPDATED_AT}"
+            fi
+          elif [ "${EVENT_NAME}" = "issue_comment" ]; then
+            if [ "${EVENT_ACTION:-}" != "created" ]; then
+              echo "Comment was not created; not waking."
+              exit 0
+            fi
+            if [ "${IS_PULL_REQUEST:-}" = "true" ]; then
+              echo "Comment is on a pull request; not waking."
+              exit 0
+            fi
+            case "${COMMENT_BODY:-}" in
+              *'—Devon'*)
+                echo "Comment is signed by Devon; not waking."
+                exit 0
+                ;;
+            esac
+            case "${COMMENT_BODY:-}" in
+              *'Next owner: owner:devon'*) ;;
+              *)
+                echo "Comment does not hand off to owner:devon; not waking."
+                exit 0
+                ;;
+            esac
+            event="comment"
+            handoff_url="${COMMENT_URL}"
+            handoff_id="${COMMENT_ID}"
+          else
+            echo "Event ${EVENT_NAME} is not a Devon wake; not waking."
+            exit 0
+          fi
+
+          umask 077
+          header_file="$(mktemp)"
+          trap 'rm -f "$header_file"' EXIT
+          printf 'Authorization: Bearer %s\n' "$DEVON_WAKE_SECRET" > "$header_file"
+
+          jq -n \
+            --arg repo "${REPO}" \
+            --argjson issue "${ISSUE_NUMBER}" \
+            --arg event "${event}" \
+            --arg handoff_id "${handoff_id}" \
+            --arg handoff_url "${handoff_url}" \
+            --arg actor "${ACTOR}" \
+            --arg label "${LABEL:-}" \
+            '{
+              repo: $repo,
+              issue: $issue,
+              event: $event,
+              handoff_id: $handoff_id,
+              handoff_url: $handoff_url,
+              actor: $actor,
+              label: (if $label == "" then null else $label end)
+            }' \
+          | curl --fail --silent --show-error \
+              -X POST \
+              -H "@${header_file}" \
+              -H "Content-Type: application/json" \
+              --data-binary @- \
+              "https://api2.cursor.sh/automations/webhook/eaca5e5e-96d1-575b-921e-17aa2a418d65"

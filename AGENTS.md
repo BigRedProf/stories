@@ -60,9 +60,9 @@ Stories specifics:
   `src/stories.sln`, which covers `tests/StoriesCli.Test` and `src/Core.Test`.
   `task test:powershell` runs `tests/PowerShell.Test`, because the module's
   behaviour lives in a manifest and a cmdlet surface that `dotnet test` cannot
-  see at all. `task test:wake` runs `tests/cj-wake`, the routing decisions in
-  `.github/workflows/cj-wake.yml`, with curl stubbed so there is no network
-  and no secret. New PowerShell tests go under `tests/`; `Core.Test` is still
+  see at all.   `task test:wake` runs `tests/cj-wake` and `tests/devon-wake`, the routing
+  decisions in `.github/workflows/cj-wake.yml` and `devon-wake.yml`, with curl
+  stubbed so there is no network and no secret. New PowerShell tests go under `tests/`; `Core.Test` is still
   under `src/`, a known deviation from `REPO_CONVENTIONS.md`.
 - **Two things ship from here, on independent version lines.** The four
   `BigRedProf.Stories.*` NuGet packages release on a `v*` tag to nuget.org; the
