@@ -105,6 +105,16 @@ tasks:
       - bash tests/cj-wake/cj-wake.tests.sh
       - bash tests/devon-wake/devon-wake.tests.sh
 
+  # Deliberately not a dependency of `verify`: it deletes obj/ and bin/ for the
+  # three Data projects to prove a clean-tree single build, which the fast
+  # inner loop otherwise avoids re-paying. Run it on its own, e.g. before
+  # touching the pack rat compiler target or the Data csprojs.
+  test:packrat:
+    desc: Verify a single clean-tree build compiles the generated pack rats (mutates obj/bin)
+    deps: [restore]
+    cmds:
+      - bash tests/pack-rat-clean-build/pack-rat-clean-build.tests.sh
+
   module:
     desc: Stage the BigRedProf.Stories PowerShell module into artifacts/module
     # Publishing is CI's job on a psmodule-v* tag; this only ever stages, so
